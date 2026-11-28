@@ -1,0 +1,15 @@
+{
+  "name": "Backyard Studio Copilot",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bullseye",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "saoudrizwan.claude-dev",
+        "bierner.markdown-mermaid"
+      ]
+    }
+  },
+  "forwardPorts": [8501],
+  "postCreateCommand": "pip install --upgrade pip uv && uv pip install --system google-genai pydantic pymupdf chromadb streamlit pillow pytest ruff && curl -fsSL https://claude.ai/install.sh | bash"
+}
