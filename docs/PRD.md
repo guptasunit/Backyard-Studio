@@ -1,5 +1,7 @@
 # Product Requirements Document (PRD): Backyard Studio (`backyard-studio`)
 
+**Status:** Draft v0.4 · **Last updated:** 2026-11-28 · **Changes in this version:** consolidated the v1 cost-model decision (per-category labor / materials / design & permits / contingency breakdown), added optional site/floor-plan upload to intake, and added acceptance criteria for both.
+
 ## 1. Overview & Goal
 `backyard-studio` is a web application for homeowners and friends exploring backyard remodels and room additions. Users upload photos of their current yard/structure (and optional floor/site plans) and enter property and project parameters in the UI to compare remodeling options across:
 1. **Visual simulation** (how the yard or room addition could look),
@@ -50,7 +52,7 @@ Intake is a **mobile-first step-by-step wizard**. Step 1 offers "Start your own"
 | Location | 5-digit U.S. ZIP code or U.S. state/region picker (U.S. only) |
 | Budget ceiling | Used to flag options that exceed it |
 
-**Optional inputs (all types):** lot size, existing structure sq. ft., setback/zoning notes, intended use (office, gym, guest room, etc.), must-haves (bathroom, kitchenette, HVAC).
+**Optional inputs (all types):** site plan or floor plan (image or PDF; passed to Gemini with the photos for dimension and placement context), lot size, existing structure sq. ft., setback/zoning notes, intended use (office, gym, guest room, etc.), must-haves (bathroom, kitchenette, HVAC).
 
 **Additional optional inputs for Type C:** attachment wall, existing roof style (gable / hip / flat), existing foundation (slab / crawlspace), plumbing/HVAC tie-in needed, match existing exterior (yes/no).
 
@@ -97,7 +99,9 @@ All cost math is done in deterministic Python; the LLM supplies only quantities 
 | B – Detached studio | Foundation, framing/shell, roofing, windows/doors, electrical, plumbing (optional), HVAC, interior finishes, utility trenching |
 | C – Attached addition | All of B, plus existing-wall opening, roof tie-in, siding match, possible electrical panel upgrade |
 
-**Rate tables:** Unit rates, tier factors, contingency defaults, and regional multipliers live in editable, versioned YAML/JSON config (not code). Regional multiplier is looked up by **3-digit ZIP prefix**, with a national default fallback.
+**Cost category breakdown:** Every line item is tagged with one cost category: **Labor**, **Materials**, **Design & permits/fees**, or **Contingency**. Scope items that mix labor and materials (e.g., framing/shell) are split into separate labor and materials line items using a configured labor share. Each option shows a per-category subtotal and its share of the total at low/likely/high, so users can see how much goes to labor vs. materials vs. design and permits. Category subtotals are deterministic and sum exactly to the option total.
+
+**Rate tables:** Unit rates, labor shares, tier factors, contingency defaults, and regional multipliers live in editable, versioned YAML/JSON config (not code). Regional multiplier is looked up by **3-digit ZIP prefix**, with a national default fallback.
 
 **Rate overrides:** Not user-facing in v1; the per-item rate structure is designed so overrides can be added later.
 
@@ -136,13 +140,13 @@ A **stepped cumulative cash-flow chart** (spend vs. weeks) accompanies the table
 - **Never changes durations or costs**; those come only from the selected permit complexity level and rate tables.
 
 ### 3.7 Side-by-Side Comparison
-Users compare options side by side on generated image, likely total (with low–high range), total weeks, budget-ceiling flag, and peak cash outflow.
+Users compare options side by side on generated image, likely total (with low–high range), labor vs. materials vs. design/permit share, total weeks, budget-ceiling flag, and peak cash outflow.
 
 ### 3.8 PDF Export
 A **"Download / Print PDF"** action produces a phone-readable (single-column) and printer-friendly report containing:
 - Input summary (street address omitted unless the user turned on "Show address on PDF"; auto-filled values marked as such)
 - Options side by side (original photo, generated image, design spec summary)
-- Itemized low/likely/high costs
+- Itemized low/likely/high costs, with the labor / materials / design & permits / contingency breakdown
 - Phase table with cash outflow and cash-flow chart
 - Permit & Jurisdiction Checklist with its advisory banner
 - Applied tradeoffs (deferred/dropped items, tier changes) clearly labeled
@@ -164,7 +168,7 @@ A **"Download / Print PDF"** action produces a phone-readable (single-column) an
 - **Current Gemini API & SDK:** Use the `google-genai` SDK with current Gemini models for multimodal photo analysis, structured design-spec generation (schema-validated JSON), image editing, and grounded permit checklists.
 - **Deterministic math separation:** Cost totals, ranges, contingencies, phase cash flow, tradeoff recalculation, and timeline rollups are calculated in deterministic Python functions — never left to unverified LLM mental arithmetic.
 - **Google Maps Platform:** Geocoding and satellite/aerial imagery for optional address auto-fill; API keys held in Secret Manager / environment, never in source.
-- **Config-driven rates:** Unit rates, tier factors, regional multipliers, permit-level week ranges, and phase definitions live in versioned config files.
+- **Config-driven rates:** Unit rates, labor shares, tier factors, regional multipliers, permit-level week ranges, and phase definitions live in versioned config files.
 
 ## 6. Acceptance Criteria (v1)
 1. A user can complete intake on a phone for each of Types A, B, and C, or load a sample preset, **without** entering a street address.
@@ -181,6 +185,8 @@ A **"Download / Print PDF"** action produces a phone-readable (single-column) an
 12. Setbacks derived from an address appear only in the advisory Permit & Jurisdiction Checklist, never as computed constraints.
 13. If geocoding or any lookup fails, the user can continue with manual entry.
 14. The street address never appears in logs, persisted storage, or the repository, and is omitted from the PDF unless "Show address on PDF" is on (default off).
+15. Every line item carries exactly one cost category; per-category subtotals (labor, materials, design & permits/fees, contingency) sum exactly to the option total at low/likely/high and are shown on screen and in the PDF.
+16. A user can optionally attach a site or floor plan (image or PDF); intake works the same without one.
 
 ## 7. Decisions Log
 | Date | Decision | Rationale |
@@ -188,6 +194,8 @@ A **"Download / Print PDF"** action produces a phone-readable (single-column) an
 | 2026-11-28 | v1 supports Types A (hardscape/landscaping), B (detached studio/ADU), and C (attached addition) | Cover the full "backyard studio" range from day one; Type C gets extra intake fields, line items, and a structural notice |
 | 2026-11-28 | Visual simulation is spec-first: structured design spec drives both cost quantities and image generation | Keeps the picture and the price consistent |
 | 2026-11-28 | Placement marking on the photo is optional; model proposes placement if skipped | Low friction on phones while allowing control |
+| 2026-11-28 | ~~Defer regional/city multipliers and material tiers; single national-baseline rate table~~ — superseded by the Level 2 cost model below | Early cost-model call made before the refined spec; the labor-vs-permit share part is kept (see next rows) |
+| 2026-11-28 | Each line item is tagged Labor / Materials / Design & permits / Contingency; per-category share shown per option | Users want to see how much goes to labor vs. design/permits vs. materials |
 | 2026-11-28 | Cost model is Level 2: itemized line items with per-item low/likely/high rates, tier factors, ZIP-prefix regional multipliers, contingency last | Transparency and meaningful ranges |
 | 2026-11-28 | ~~Location is ZIP/region only; no street address~~ — superseded below | Privacy for friends using the app |
 | 2026-11-28 | ZIP required; street address optional for auto-fill (session-only, consented, hidden on PDF by default) | Better UX and grounding (lot size, satellite view, zoning, local permit guidance) without forcing friends to share an address |
@@ -201,7 +209,7 @@ A **"Download / Print PDF"** action produces a phone-readable (single-column) an
 | 2026-11-28 | United States only: U.S. ZIPs, USD, U.S. customary units, U.S. permitting context | Keeps rate tables, regional multipliers, and permit guidance accurate and tractable for v1 |
 
 ## 8. Open Questions
-- Initial source and sanity-check method for unit-rate and regional-multiplier tables (published cost guides vs. hand-tuned defaults).
+- Initial source and sanity-check method for unit-rate, labor-share, and regional-multiplier tables (published cost guides vs. hand-tuned defaults).
 - Exact Gemini model IDs for analysis, spec generation, and image editing (to be pinned at implementation time against current docs).
 - Priority split if v1 scope needs trimming: are tradeoff controls (§3.6) P0 or P1?
 - v1.1 parcel-data provider choice (county GIS vs. Regrid vs. ATTOM) based on coverage, cost, and terms.
