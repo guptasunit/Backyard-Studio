@@ -3,33 +3,171 @@
 ## 1. Overview & Goal
 `backyard-studio` is a web application for homeowners and friends exploring backyard remodels and room additions. Users upload photos of their current yard/structure (and optional floor/site plans) and enter property and project parameters in the UI to compare remodeling options across:
 1. **Visual simulation** (how the yard or room addition could look),
-2. **Cost estimation** (transparent cost breakdown and ranges), and
-3. **Timeline & permitting path** (estimated build duration, phases, and general permit/check considerations).
+2. **Cost estimation** (transparent, itemized cost breakdown and ranges), and
+3. **Timeline, cash flow & permitting path** (phase-by-phase duration, what each phase costs and when money goes out, and advisory permit considerations).
+
+The primary device is a **phone**; every screen and the exported PDF must work well on a narrow viewport.
+
+**Geographic scope: United States only.** v1 supports properties in the 50 U.S. states and Washington, D.C. All locations, costs, units, and permitting guidance assume U.S. context:
+- Location input accepts only valid **5-digit U.S. ZIP codes** (or a U.S. state/region picker); non-U.S. postal codes are rejected with a clear "U.S. properties only" message.
+- All costs are in **USD**; all dimensions and areas are in **U.S. customary units** (feet, sq. ft.).
+- Rate tables and regional multipliers cover U.S. ZIP prefixes only.
+- The Permit & Jurisdiction Checklist references U.S. permitting concepts only (city/county building departments, state ADU rules, HOAs).
 
 ## 2. Multi-User & Privacy Design (No Hardcoded Personal Data)
-- **Zero hardcoded homeowner data:** Property attributes (lot sq. ft., existing structure sq. ft., remodel/addition sq. ft., jurisdiction/zoning notes, budget tier) are entered dynamically by each user in the UI or loaded from generic, anonymized sample presets.
+- **Zero hardcoded homeowner data:** Property attributes (lot sq. ft., existing structure sq. ft., remodel/addition sq. ft., jurisdiction/zoning notes, budget) are entered dynamically by each user in the UI or loaded from generic, anonymized sample presets.
+- **No street addresses:** Location is collected only as a **ZIP code or region picker**. The app never asks for, stores, or prints a street address.
 - **Friend-ready usability:** Any friend opening the app can test their own scenario or click a generic sample preset without seeing personal addresses or private details.
-- **Session-scoped handling:** Uploaded photos and inputs are processed per session without committing user uploads into source control.
+- **Session-scoped handling:** Uploaded photos and inputs are processed per session and never committed to source control or persisted server-side beyond the session.
+- **Sharing = PDF export only:** Users share results by downloading/printing a PDF they save on their own device. No accounts, no saved projects, no share links in v1. PDFs are generated on demand and not stored on the server.
 
 ## 3. Core User Workflows (P0)
-1. **Project & Property Intake:** User uploads one or more backyard/home photos (or sample photos) and enters project parameters (goal type: backyard remodel vs. room/studio addition; target added/remodeled sq. ft.; jurisdiction/zoning context; style/finish level).
-2. **Option Generation & Simulation:** System generates 2–3 distinct remodeling/addition options (e.g., *Budget Refresh*, *Balanced Functional*, *Expanded / Architectural*) and produces for each option:
-   - **Visual look:** Simulated visual concept/render or structured visual layout description paired with the source photo.
-   - **Cost estimate:** Itemized cost range (materials, labor, design/permits, contingency) computed deterministically from user inputs and configurable unit-rate tables.
-   - **Timeline estimate:** Phase-by-phase duration (planning/permitting, site prep/demo, construction, final inspection) and critical-path sequence.
-3. **Side-by-Side Comparison:** User compares options side by side on visual look, total estimated cost, and total estimated weeks/months.
+
+### 3.1 Supported Project Types (v1)
+| Code | Project type | Examples |
+|---|---|---|
+| **A** | Outdoor hardscape & landscaping | Patio, deck, pergola, turf, planting, lighting, drainage |
+| **B** | Detached studio / ADU-style structure | Backyard office, studio, guest room, gym |
+| **C** | Attached room / bath addition | Bedroom, bath, or family-room bump-out tied into the existing house |
+
+Each type has its own intake fields, cost line items, and timeline phases. Type C carries a mandatory "structural work requires a licensed engineer/architect" notice on every output.
+
+### 3.2 Project & Property Intake
+Intake is a **mobile-first step-by-step wizard**. Step 1 offers "Start your own" or "Try a sample preset."
+
+**Required inputs (all types)**
+| Field | Notes |
+|---|---|
+| Project type | A / B / C |
+| Photo(s) | ≥ 1 photo of the yard / house wall; sample photos available in presets |
+| Target sq. ft. | Area to remodel or add |
+| Finish tier | Budget / Mid / Premium |
+| Location | 5-digit U.S. ZIP code or U.S. state/region picker (no street address; U.S. only) |
+| Budget ceiling | Used to flag options that exceed it |
+
+**Optional inputs (all types):** lot size, existing structure sq. ft., setback/zoning notes, intended use (office, gym, guest room, etc.), must-haves (bathroom, kitchenette, HVAC).
+
+**Additional optional inputs for Type C:** attachment wall, existing roof style (gable / hip / flat), existing foundation (slab / crawlspace), plumbing/HVAC tie-in needed, match existing exterior (yes/no).
+
+**Placement (optional):** The user may draw a box or drop a pin on the photo to mark where the build goes. If they skip it, the model proposes a placement and shows it on the photo for confirmation.
+
+### 3.3 Option Generation
+The system generates **2–3 distinct options** per project (e.g., *Budget Refresh*, *Balanced Functional*, *Expanded / Architectural*). Each option produces the visual simulation (§3.4), cost estimate (§3.5), and timeline/cash flow (§3.6).
+
+### 3.4 Visual Simulation (Spec-First, Image Second)
+1. **Photo analysis:** Gemini analyzes uploaded photos (existing structures, materials, orientation, usable area) and the placement marker.
+2. **Design spec (source of truth):** For each option, Gemini returns a **structured design spec** (JSON validated against a schema) covering footprint and placement, dimensions, materials, roof style, openings, finishes, and landscaping elements.
+3. **Spec drives everything downstream:** The same spec feeds the cost model's quantities (§3.5) and the image-generation prompt, so the picture and the price describe the same design.
+4. **Generated image:** Gemini edits the uploaded photo to show the option. For Type C the prompt must preserve and match the existing house's exterior (siding, roofline, trim) when "match existing exterior" is set.
+5. **Display:** Original photo, generated image, and a human-readable rendering of the spec are shown together. If image generation fails, the spec and original photo are still shown.
+
+### 3.5 Cost Model (Level 2: Itemized Line Items)
+All cost math is done in deterministic Python; the LLM supplies only quantities from the design spec, never prices or totals.
+
+**Formula per line item:**
+`cost = quantity × unit_rate × finish_tier_factor × regional_multiplier`, computed at **low / likely / high** unit rates per line item (ranges are per-item, not a flat ±% on the total). Subtotal = sum of line items; **contingency %** is applied last.
+
+**Line items by type**
+| Scope | Line items |
+|---|---|
+| Common (all types) | Design/drafting, permit & plan-check fees, site prep/demo, contingency % |
+| A – Hardscape & landscaping | Grading/drainage, base & paving or decking, pergola/structures, irrigation, planting/turf, lighting |
+| B – Detached studio | Foundation, framing/shell, roofing, windows/doors, electrical, plumbing (optional), HVAC, interior finishes, utility trenching |
+| C – Attached addition | All of B, plus existing-wall opening, roof tie-in, siding match, possible electrical panel upgrade |
+
+**Rate tables:** Unit rates, tier factors, contingency defaults, and regional multipliers live in editable, versioned YAML/JSON config (not code). Regional multiplier is looked up by **3-digit ZIP prefix**, with a national default fallback.
+
+**Rate overrides:** Not user-facing in v1; the per-item rate structure is designed so overrides can be added later.
+
+**Budget check:** Options whose *likely* total exceeds the budget ceiling are flagged.
+
+### 3.6 Timeline, Cash Flow & Permitting
+**Timeline durations (deterministic):** The user selects a **permit complexity level**, which maps to a configured week range:
+| Level | Meaning |
+|---|---|
+| None | No permit expected (e.g., some landscaping) |
+| Over-the-counter | Simple permit issued quickly |
+| Standard review | Full plan review |
+| Design review / HOA | Plan review plus design/HOA approval |
+
+Type C defaults to at least *Standard review*. Construction phase durations come from configured per-type durations scaled by sq. ft.
+
+**Phase table with cash outflow:** Every cost line item is assigned to a phase, so phase costs sum exactly to the estimate total.
+
+| Column | Content |
+|---|---|
+| Phase | e.g., Design & drafting → Permitting → Site prep & demo → Foundation & shell → Systems → Finishes & landscaping → Final inspection & closeout (phases vary by type; e.g., Type A skips Systems) |
+| Weeks | Low–high range |
+| What you're paying for | Line items in that phase |
+| Phase cost | Low / likely / high |
+| Cumulative spend | Running total |
+| Typical payment timing | Upfront fee, deposit, progress payment, final payment / retainage |
+
+A **stepped cumulative cash-flow chart** (spend vs. weeks) accompanies the table, and the critical path is highlighted.
+
+**Tradeoff controls:** Per line item, users can **defer** (move to a later "phase 2") or **drop** it, and can **switch finish tier per phase**. Totals, cash-flow curve, and weeks update instantly and are recalculated deterministically.
+
+**Permit & Jurisdiction Checklist (advisory, prominent):**
+- Shown as a dedicated, prominent panel on every option, not a footnote, with a clear "Advisory — verify with your local building department" banner.
+- Gemini drafts it per project type and ZIP/region: likely permits; items to verify (setbacks, height and lot-coverage limits, ADU rules, HOA approval, utilities/easements); expected inspections; and **questions to ask your building department**.
+- Uses Gemini Google Search grounding to cite sources where available; ungrounded items are labeled "general guidance."
+- **Never changes durations or costs**; those come only from the selected permit complexity level and rate tables.
+
+### 3.7 Side-by-Side Comparison
+Users compare options side by side on generated image, likely total (with low–high range), total weeks, budget-ceiling flag, and peak cash outflow.
+
+### 3.8 PDF Export
+A **"Download / Print PDF"** action produces a phone-readable (single-column) and printer-friendly report containing:
+- Input summary (no street address)
+- Options side by side (original photo, generated image, design spec summary)
+- Itemized low/likely/high costs
+- Phase table with cash outflow and cash-flow chart
+- Permit & Jurisdiction Checklist with its advisory banner
+- Applied tradeoffs (deferred/dropped items, tier changes) clearly labeled
+- Disclaimers (estimates only; not engineering or permit approval; Type C structural notice)
 
 ## 4. Non-Goals (Out of Scope for v1)
+- Properties outside the United States, non-USD currencies, metric units, and non-U.S. permitting regimes.
 - Binding architectural engineering stamps, licensed structural calculations, or official municipal permit approval.
-- Multi-user accounts, billing/payments, or native mobile app packaging.
+- Real-time lookup of official municipal codes or fee schedules (the permit checklist is advisory only).
+- User accounts, saved projects, share links, billing/payments, or native mobile app packaging.
+- User-editable unit-rate overrides (planned for a later version).
 - Local LLM/image model hosting inside the browser or small cloud container.
 
 ## 5. Technical & Architectural Principles
 - **Cloud-first development:** Built and run in GitHub Codespaces (`uv` + Python 3.12) and deployed to Google Cloud Run.
-- **Current Gemini API & SDK:** Use the `google-genai` SDK with current Gemini models for multimodal analysis, structured planning, and visual simulations.
-- **Deterministic math separation:** Cost totals, ranges, contingencies, and timeline rollups are calculated in deterministic Python functions—never left to unverified LLM mental arithmetic.
+- **Current Gemini API & SDK:** Use the `google-genai` SDK with current Gemini models for multimodal photo analysis, structured design-spec generation (schema-validated JSON), image editing, and grounded permit checklists.
+- **Deterministic math separation:** Cost totals, ranges, contingencies, phase cash flow, tradeoff recalculation, and timeline rollups are calculated in deterministic Python functions — never left to unverified LLM mental arithmetic.
+- **Config-driven rates:** Unit rates, tier factors, regional multipliers, permit-level week ranges, and phase definitions live in versioned config files.
 
-## 6. Open Questions for PRD Refinement
-- Which remodel/addition archetypes matter most first (e.g., patio/deck/pergola/landscaping, detached studio/ADU-style space, or attached room/bath addition)?
-- How detailed should the cost model be in v1 (regional/city multipliers, material tiers, labor vs. permit share)?
-- Do you want visual simulation to generate actual edited images from the uploaded photo, structured visual design specs, or both?
+## 6. Acceptance Criteria (v1)
+1. A user can complete intake on a phone for each of Types A, B, and C, or load a sample preset, without entering a street address.
+2. Each run yields 2–3 options, each with a schema-valid design spec; the generated image (when produced) is derived from that spec.
+3. For every option, the estimate total equals the sum of line items plus contingency, computed in Python, at low/likely/high.
+4. Phase costs in the timeline table sum exactly to the estimate total; cumulative spend matches the cash-flow chart.
+5. Changing permit complexity changes weeks; changing the permit checklist text never changes weeks or costs.
+6. Deferring/dropping a line item or switching a phase's tier updates totals, cash flow, and weeks consistently.
+7. The Permit & Jurisdiction Checklist appears on every option with the advisory banner; Type C outputs include the structural notice.
+8. The PDF downloads and is readable on a phone, includes all §3.8 sections, and is not stored server-side.
+9. No uploaded photos or user inputs persist after the session or appear in the repository.
+10. Entering a non-U.S. or invalid ZIP code is rejected with a "U.S. properties only" message; all outputs show USD and sq. ft.
+
+## 7. Decisions Log
+| Date | Decision | Rationale |
+|---|---|---|
+| 2026-11-28 | v1 supports Types A (hardscape/landscaping), B (detached studio/ADU), and C (attached addition) | Cover the full "backyard studio" range from day one; Type C gets extra intake fields, line items, and a structural notice |
+| 2026-11-28 | Visual simulation is spec-first: structured design spec drives both cost quantities and image generation | Keeps the picture and the price consistent |
+| 2026-11-28 | Placement marking on the photo is optional; model proposes placement if skipped | Low friction on phones while allowing control |
+| 2026-11-28 | Cost model is Level 2: itemized line items with per-item low/likely/high rates, tier factors, ZIP-prefix regional multipliers, contingency last | Transparency and meaningful ranges |
+| 2026-11-28 | Location is ZIP/region only; no street address | Privacy for friends using the app |
+| 2026-11-28 | No user rate overrides in v1 | Keep v1 simple; structure allows adding later |
+| 2026-11-28 | Timeline weeks come from a user-selected permit complexity level; Gemini permit checklist is advisory but prominent, with grounded sources where possible | Deterministic schedule while still giving useful jurisdiction guidance |
+| 2026-11-28 | Timeline is a phase table showing cost and cash outflow per phase, with tradeoff controls (defer/drop, per-phase tier) | Lets users see cost buildup and make tradeoffs |
+| 2026-11-28 | Intake is a mobile-first wizard with sample presets | Phone is the primary device |
+| 2026-11-28 | Sharing via downloadable/printable PDF only; no accounts | Simple sharing without storing user data |
+| 2026-11-28 | United States only: U.S. ZIPs, USD, U.S. customary units, U.S. permitting context | Keeps rate tables, regional multipliers, and permit guidance accurate and tractable for v1 |
+
+## 8. Open Questions
+- Initial source and sanity-check method for unit-rate and regional-multiplier tables (published cost guides vs. hand-tuned defaults).
+- Exact Gemini model IDs for analysis, spec generation, and image editing (to be pinned at implementation time against current docs).
+- Priority split if v1 scope needs trimming: are tradeoff controls (§3.6) P0 or P1?
