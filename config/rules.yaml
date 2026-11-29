@@ -1,0 +1,39 @@
+# PLACEHOLDER VALUES. Every number is invented for development and must not be shown to users.
+# Replace through the research and review process in PRD 3.5.
+version: "0.0-placeholder"
+last_reviewed: null
+placeholder: true
+
+tier_factors: {budget: "0.80", mid: "1.00", premium: "1.40"}
+option_size_factors: {compact: "0.80", target: "1.00", expanded: "1.25"}
+size_tolerance: "0.10"
+payment_split: {deposit: 10, progress: 80, final: 10}
+
+regional:
+  default_labor: "1.00"
+  materials: "1.00"
+  labor_by_zip3: {}
+
+# Common-sense limits used to reject a design spec. These are not building-code values.
+spec_limits:
+  footprint_sqft:
+    A: {min: 20, max: 5000}
+    B: {min: 70, max: 1200}
+    C: {min: 70, max: 1000}
+  min_room_dimension_ft: 7
+  min_windows: 1
+  min_doors_detached: 1
+  opening_width_ft: 3
+  max_opening_share: "0.60"  # of exterior wall length
+  max_flat_pitch: 1
+  min_sloped_pitch: 1
+
+permit_weeks:
+  over_the_counter: {low: 1, likely: 1, high: 2}
+  standard_review: {low: 4, likely: 8, high: 14}
+  design_review_hoa: {low: 8, likely: 14, high: 24}
+
+must_haves:
+  bathroom: [plumbing, bathroom_allowance]
+  kitchenette: [plumbing, kitchenette_allowance, kitchen_circuit]
+  hvac: [hvac]
