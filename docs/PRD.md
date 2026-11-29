@@ -1,6 +1,6 @@
 # Product Requirements Document (PRD): Backyard Studio (`backyard-studio`)
 
-**Status:** Draft v0.7 (canonical) · **Last updated:** 2026-11-29 · **Changes in this version (v0.7):** resolves the PRD review — ZIP-only location with list validation; options differ by scope and size; spec gives dimensions and Python derives quantities; per-line-item payment timing (no separate retainage); permit fees as % of construction value plus impact/connection fees; per-type contingency; suggested permit level; session definition; app-wide daily Gemini limits; paid Gemini tier; shared access code; upload limits; PDF pages rasterized. **v0.6:** resolved the v0.5 open questions — rate-table sourcing (LLM-assisted research, human-reviewed, versioned; BLS wage data for regional labor multipliers); pinned Gemini model IDs (configurable); Google Maps terms confirmed and quoted; PDF layout (comparison table with one column per option, then per-option sections); line items shown as lump sums (quantity-driven internally); week-by-week cash flow with peak week; EXIF/GPS stripping as P0; Regrid for v1.1 parcels; Maps and Gemini usage caps. Supersedes all earlier PRD drafts.
+**Status:** Draft v0.8 (canonical) · **Last updated:** 2026-11-29 · **Changes in this version (v0.8):** privacy and consent wording now separates what the app keeps from what Google keeps; the PDF permit checklist is generated without Search grounding; no Gemini Files API or stored interaction state; FastAPI chosen as the web framework; deferral stays out of scope. **v0.7:** resolves the PRD review — ZIP-only location with list validation; options differ by scope and size; spec gives dimensions and Python derives quantities; per-line-item payment timing (no separate retainage); permit fees as % of construction value plus impact/connection fees; per-type contingency; suggested permit level; session definition; app-wide daily Gemini limits; paid Gemini tier; shared access code; upload limits; PDF pages rasterized. **v0.6:** resolved the v0.5 open questions — rate-table sourcing (LLM-assisted research, human-reviewed, versioned; BLS wage data for regional labor multipliers); pinned Gemini model IDs (configurable); Google Maps terms confirmed and quoted; PDF layout (comparison table with one column per option, then per-option sections); line items shown as lump sums (quantity-driven internally); week-by-week cash flow with peak week; EXIF/GPS stripping as P0; Regrid for v1.1 parcels; Maps and Gemini usage caps. Supersedes all earlier PRD drafts.
 
 ## 1. Overview & Goal
 `backyard-studio` is a web application for homeowners and friends exploring backyard remodels and room additions. Users upload photos of their current yard/structure (and optional floor/site plans) and enter property and project parameters in the UI to compare remodeling options across:
@@ -20,15 +20,18 @@ The primary device is a **phone**; every screen and the exported PDF must work w
 - **Zero hardcoded homeowner data:** Property attributes (lot sq. ft., existing structure sq. ft., remodel/addition sq. ft., jurisdiction/zoning notes, budget) are entered dynamically by each user in the UI or loaded from generic, anonymized sample presets.
 - **No hardcoded addresses:** No personal address exists anywhere in code, config, presets, or tests. Sample presets use fictional, non-geocodable placeholders for any address, but carry a real ZIP (used only for the regional multiplier) and license-cleared sample photos.
 - **ZIP required, street address optional:** The only required location field is a **U.S. ZIP code**; there is no state/region picker. A user *may* enter their street address to auto-fill property details (§3.2.1). When they do:
-  - A clear consent line explains that the address is sent to Google (geocoding, satellite imagery, Gemini grounding) and, from v1.1, a parcel-data provider, only to pre-fill values.
-- **Consent for photos:** Before the first upload, a consent line explains that photos (and any site plan) are sent to Google's Gemini API to analyze the yard and generate concept images, and are not kept after the session.
-- **Paid Gemini API tier only:** The app uses a paid (billing-enabled) Gemini API project, never the unpaid tier, because on the unpaid tier Google may use prompts and uploads to improve its products, which would break the session-only promise.
-  - The address is **session-only**: never persisted, never written to logs, analytics, or error reports, and discarded when the session ends.
+  - A clear consent line reads: "Your address is sent to Google (geocoding, satellite imagery, and Gemini with Google Search) only to pre-fill property details. This app deletes it when your session ends, but Google may keep it for a limited time, including 30 days for Google Search requests and results." From v1.1 the line also names the parcel-data provider.
+  - In the app, the address is **session-only**: never persisted, never written to logs, analytics, or error reports, and discarded when the session ends. This does not cover what Google keeps (see below).
   - The address is **hidden on the PDF by default**; a "Show address on PDF" toggle (off by default) controls inclusion. Helper text under the toggle notes that hiding the address doesn't make the PDF anonymous: the house photo, the city/county in the permit checklist, and lot size and zoning can still identify the property.
   - Users can clear the address at any time; auto-filled values remain editable.
+- **Consent for photos:** Before the first upload, a consent line reads: "Your photos (and any site plan) are sent to Google's Gemini API to analyze the yard and create concept images. This app deletes its copies when your session ends, but Google may keep what is sent, and the results, for a limited time to detect misuse."
+- **Paid Gemini API tier only:** The app uses a paid (billing-enabled) Gemini API project, never the unpaid tier, because on the unpaid tier Google may use prompts and uploads to improve its products.
+- **What the app keeps vs. what Google keeps:** "Session-only" and "not persisted" in this PRD describe **this app's** storage, not Google's. No screen, consent line, or PDF may claim that Google deletes data when the session ends. Per the [Gemini API Additional Terms](https://ai.google.dev/gemini-api/terms) (effective 2026-03-23) and Google's usage-policy and zero-data-retention pages, as read 2026-11-29 through automated text extraction (re-read them before launch):
+  - Paid-tier prompts, context, and outputs are logged for a limited time to detect policy violations (the usage policies page states 55 days).
+  - Google Search grounding stores prompts, context, and outputs for 30 days, and this cannot be disabled.
 - **Friend-ready usability:** Any friend opening the app can test their own scenario or click a generic sample preset without seeing personal addresses or private details.
 - **Session-scoped handling:** Uploaded photos and inputs are processed per session and never committed to source control or persisted server-side beyond the session.
-- **Session definition:** A session is one browser tab. It ends after **60 minutes idle** or when the tab is closed (best effort), and all its data (photos, inputs, address, geocode, generated images, specs) is held in server memory only and wiped when it ends. Reloading the tab within the idle window resumes the session; a new tab starts a new one.
+- **Session definition:** A session is one browser tab. It ends after **60 minutes idle** or when the tab is closed (best effort), and all the app's copies of its data (photos, inputs, address, geocode, generated images, specs, checklists) are held in server memory only and wiped when it ends. Reloading the tab within the idle window resumes the session; a new tab starts a new one.
 - **Access code:** The app is for friends, so it's gated by a **shared access code** entered once per browser (kept in a cookie). The code is a server-side secret, can be rotated, and isn't personal data. This keeps strangers with the link from spending the API quota.
 - **No personal data in logs:** Logs and error reports are redacted: no address, photo bytes, or Gemini prompt/response bodies (SDK exception messages are scrubbed before logging).
 - **Sharing = PDF export only:** Users share results by downloading/printing a PDF they save on their own device. No accounts, no saved projects, no share links in v1. PDFs are generated on demand and not stored on the server.
@@ -81,7 +84,7 @@ Entering a U.S. street address pre-fills property details. **Every auto-filled v
 | Lot size | Gemini grounded search (e.g., public assessor/county records) | Regrid parcel API | Pre-filled with source, user confirms; blank if no grounded source |
 | Parcel outline | — (approximate only) | Regrid parcel API | Overlaid on the Google satellite view (no non-Google base map); labeled approximate |
 | Zoning designation (e.g., R-1) | Gemini grounded search | Regrid parcel API (zoning where the county publishes it) | Pre-filled, user confirms |
-| Likely setbacks / height / lot-coverage limits | Gemini grounded search of the city/county zoning code | same, keyed by parcel zoning | **Advisory only** — shown in the Permit & Jurisdiction Checklist as "likely, verify locally," with sources; never treated as a computed or authoritative value |
+| Likely setbacks / height / lot-coverage limits | Gemini grounded search of the city/county zoning code | same, keyed by parcel zoning | **Advisory only** — shown in the on-screen Permit & Jurisdiction Checklist as "likely, verify locally," with sources (the PDF checklist is ungrounded, §3.6); never treated as a computed or authoritative value |
 | Existing structure footprint | — (manual entry) | Parcel/building data | v1: user enters it; v1.1: pre-filled, user confirms |
 
 **Google Maps Platform terms (read directly 2026-11-29):** The rules that apply here:
@@ -194,8 +197,11 @@ Construction phase durations come from configured per-type durations scaled by s
 
 **Permit & Jurisdiction Checklist (advisory, prominent):**
 - Shown as a dedicated, prominent panel on every option, not a footnote, with a clear "Advisory — verify with your local building department" banner.
-- Gemini drafts it per project type and location — scoped to the specific city/county when an address is provided, otherwise to the ZIP/region: likely permits; likely setbacks/height/lot-coverage limits (advisory, see §3.2.1); items to verify (setbacks, height and lot-coverage limits, ADU rules, HOA approval, utilities/easements); expected inspections; and **questions to ask your building department**.
-- Uses Gemini Google Search grounding to cite sources where available; ungrounded items are labeled "general guidance." Before building this panel, check Google's display requirements for grounded responses (e.g., showing Google Search suggestions) and follow them on screen; if they can't be met in the PDF, the PDF shows the checklist text and source links only.
+- Gemini drafts it per project type, size, and location — scoped to the specific city/county when an address is provided, otherwise to the ZIP/region: likely permits; likely setbacks/height/lot-coverage limits (advisory, see §3.2.1); items to verify (setbacks, height and lot-coverage limits, ADU rules, HOA approval, utilities/easements); expected inspections; and **questions to ask your building department**.
+- **No street address in checklist calls:** they receive only project type, size, and city/county or ZIP, never the street address or photos.
+- **Two versions, because of Google's grounding terms:**
+  - **On screen (grounded):** uses Gemini Google Search grounding to cite sources where available; ungrounded items are labeled "general guidance." Grounded results are shown unmodified, with their Google Search Suggestions, only to the user who requested them.
+  - **In the PDF (ungrounded):** a separate Gemini call with Google Search turned off, given the same inputs and **never** the grounded text, links, or any value taken from them. It is labeled "General guidance — not checked against sources; may differ from the on-screen checklist" and has no source links. If this call fails or a limit is reached, the PDF shows the advisory banner and says to ask the local building department.
 - Suggests a permit complexity level with a reason (see above); the suggestion never applies itself.
 - **Never changes durations or costs**; those come only from the selected permit complexity level and rate tables.
 
@@ -210,7 +216,7 @@ A **"Download / Print PDF"** action produces a phone-readable and printer-friend
    - Original photo, generated image, and design spec summary
    - Itemized low/likely/high lump-sum costs with the category breakdown
    - Phase table and week-by-week cash flow (weekly chart and week list)
-   - Permit & Jurisdiction Checklist with its advisory banner
+   - Permit & Jurisdiction Checklist, ungrounded version (§3.6), with its advisory banner and "general guidance" label
    - Applied tradeoffs for that option
 4. **Disclaimers** (below). The rate-table version and "last reviewed" date appear in the page footer only.
 
@@ -231,7 +237,9 @@ Disclaimers: estimates only; not engineering or permit approval; Type C structur
 
 ## 5. Technical & Architectural Principles
 - **Cloud-first development:** Built and run in GitHub Codespaces (`uv` + Python 3.12) and deployed to Google Cloud Run.
+- **Web framework:** **FastAPI** serves the API and a small mobile-first web front end.
 - **Current Gemini API & SDK:** Use the `google-genai` SDK with current Gemini models for multimodal photo analysis, structured design-spec generation (schema-validated JSON), image editing, and grounded permit checklists.
+- **No avoidable Google-side storage:** send photos and page images inline, not through the Files API; do not use explicit context caching; use `generateContent`, or if the Interactions API is ever used, set `store=false`. This does not remove the retention described in §2.
 - **Pinned Gemini models (from the Gemini API models page, 2026-11-29; set in config/env, not hard-coded):**
   | Task | Model ID | Why |
   |---|---|---|
@@ -246,7 +254,7 @@ Disclaimers: estimates only; not engineering or permit approval; Type C structur
   |---|---|---|---|
   | Geocoding API | ≤ 3 lookups (address edits) | 300/day | ~9,000/month max, inside the 10,000/month free usage for Essentials SKUs |
   | Maps Static API (satellite) | ≤ 3 image loads | 300/day | Same |
-  | Gemini text (analysis, spec, checklist) | ≤ 5 full runs (regenerations) | App-wide limit: 200 calls/day | Keeps a single user from looping |
+  | Gemini text (analysis, spec, on-screen and PDF checklists) | ≤ 5 full runs (regenerations) | App-wide limit: 200 calls/day | Keeps a single user from looping |
   | Gemini image | ≤ 3 images per option per run, ≤ 15 per session | App-wide limit: 100 images/day | Image calls are the most expensive part |
   - Maps quotas are set in the Google Cloud console. Gemini limits are enforced by an **app-wide daily counter** (resets at midnight Pacific) that refuses calls at the limit, because a billing budget only sends alerts and doesn't stop spending. Overruns fail closed: the wizard falls back to manual entry, and image generation degrades to spec + original photo (§3.4).
   - A Cloud Billing budget of **$25/month** with alerts at 50%, 90%, and 100%. Raise it if usage grows.
@@ -263,7 +271,7 @@ Disclaimers: estimates only; not engineering or permit approval; Type C structur
 6. Dropping a line item or switching a phase's tier updates totals, category breakdown, contingency allocation, and cash flow consistently (weeks change only when a whole phase is dropped); phase costs still sum exactly to the total.
 7. The Permit & Jurisdiction Checklist appears on every option with the advisory banner; Type C outputs include the structural notice.
 8. The PDF downloads and is readable on a phone, includes all §3.8 sections, and is not stored server-side.
-9. No uploaded photos or user inputs persist after the session or appear in the repository.
+9. The app keeps no uploaded photos or user inputs after the session, and none appear in the repository.
 10. Entering a non-U.S. or invalid ZIP code is rejected with a "U.S. properties only" message; all outputs show USD and sq. ft.
 11. When a U.S. street address is entered, the wizard shows the satellite view (with Google Maps attribution) and pre-fills lot size and zoning when a grounded source is found, each labeled "Auto-filled — please confirm" and editable; no auto-filled value is used in calculations until confirmed.
 12. Setbacks derived from an address appear only in the advisory Permit & Jurisdiction Checklist, never as computed constraints.
@@ -286,6 +294,10 @@ Disclaimers: estimates only; not engineering or permit approval; Type C structur
 29. A site-plan PDF reaches Gemini only as page images; no PDF metadata or embedded-image EXIF survives.
 30. Without a valid access code, no Gemini or Maps call can be made; at the app-wide daily Gemini limit, calls are refused until reset.
 31. No address, photo bytes, or prompt/response bodies appear in logs or error reports, including on Gemini SDK errors.
+32. The photo and address consent lines state that Google may keep what is sent for a limited time; no screen or PDF claims otherwise.
+33. No checklist call receives the street address or photos.
+34. The on-screen grounded checklist is shown with its Google Search Suggestions; the PDF checklist is generated without grounding and contains no grounded text, source links, or values taken from them.
+35. Gemini requests use no Files API, explicit context caching, or stored interaction state.
 
 ## 7. Decisions Log
 | Date | Decision | Rationale |
@@ -333,8 +345,16 @@ Disclaimers: estimates only; not engineering or permit approval; Type C structur
 | 2026-11-29 | App-wide daily Gemini limits (200 text, 100 image) enforced in code; shared access code | Billing budgets don't stop spending; the app is for friends |
 | 2026-11-29 | Paid Gemini API tier only; consent covers photos as well as the address | Unpaid tier may use data to improve Google products |
 | 2026-11-29 | Upload limits (1–5 photos, ≤ 20 MB, ≤ 5 PDF pages); PDFs rasterized; off-topic photos rejected | Removes hidden metadata; prevents use as a general image editor |
+| 2026-11-29 | Privacy wording separates app retention (session-only) from Google retention (limited-time abuse logs; 30 days for Search grounding) | The earlier "not kept after the session" wording was not true of Google |
+| 2026-11-29 | Grounded checklist on screen only; the PDF gets a separately generated ungrounded checklist; checklist calls never receive the street address | Grounding terms restrict storing results and require Search Suggestions; keeps the address out of the checklist |
+| 2026-11-29 | No Files API, explicit context caching, or stored interaction state | Avoids Google-side storage the app can control |
+| 2026-11-29 | FastAPI is the web framework | The session, cookie, and browser re-encode requirements fit it better than Streamlit |
+| 2026-11-29 | Deferral stays out of scope (reconfirmed) | Tradeoffs remain drop and per-phase tier |
 
-## 8. Open Questions (deferred; not blocking v1 implementation)
+## 8. Open Questions (not blocking the start of v1 implementation; some gate a specific feature, as noted)
 - First rate-table research pass: who reviews it, and which five sample regions anchor the sanity check.
 - Regrid pricing and attribution requirements, to confirm when v1.1 starts.
 - Whether to show low/high *weekly* amounts or only likely weekly amounts plus the total range (UX test).
+- **Resolve before building address auto-fill:** whether Google's grounding terms allow extracting lot size, zoning, and setbacks from grounded results, using them in calculations, and printing confirmed values in the PDF input summary.
+- Before building the on-screen checklist: whether holding grounded results in session memory (for reload-resume) fits the terms' storage limits.
+- Whether Google Maps terms allow passing the city/county from geocoding to Gemini for the checklist.
