@@ -1,0 +1,35 @@
+# PLACEHOLDER VALUES: invented for development, not real prices or durations.
+name: "Detached studio / ADU-style structure"
+contingency_percent: 10
+phases:
+  - {id: design, name: "Design & drafting", duration: {base: {low: 2, likely: 4, high: 8}, per_100_sqft: {low: 0, likely: 0, high: 0}}}
+  - {id: permitting, name: "Permitting", needs_permit: true}
+  - {id: site_prep, name: "Site prep & demo", duration: {base: {low: 1, likely: 1, high: 2}, per_100_sqft: {low: 0, likely: 0, high: 0}}}
+  - {id: shell, name: "Foundation & shell", duration: {base: {low: 3, likely: 4, high: 6}, per_100_sqft: {low: 0.5, likely: 1, high: 1.5}}}
+  - {id: systems, name: "Systems", duration: {base: {low: 1, likely: 2, high: 3}, per_100_sqft: {low: 0.2, likely: 0.5, high: 1}}}
+  - {id: finishes, name: "Finishes & landscaping", duration: {base: {low: 2, likely: 3, high: 5}, per_100_sqft: {low: 0.5, likely: 1, high: 1.5}}}
+  - {id: closeout, name: "Final inspection & closeout", duration: {base: {low: 1, likely: 1, high: 2}, per_100_sqft: {low: 0, likely: 0, high: 0}}, needs_permit: true}
+items:
+  - {id: design, name: "Architect / designer", basis: percent, phase: design, rate: {low: 6, likely: 10, high: 15}, minimum: 2500, category: design_permits, timing: progress}
+  - {id: structural_engineer, name: "Structural engineer", basis: fixed, phase: design, rate: {low: 1000, likely: 2500, high: 5000}, category: design_permits, timing: upfront, fee: true, regional: true}
+  - {id: energy_calcs, name: "Energy compliance calculations", basis: fixed, phase: design, rate: {low: 300, likely: 600, high: 1200}, category: design_permits, timing: upfront, fee: true, regional: true}
+  - {id: survey, name: "Land surveyor", basis: fixed, phase: design, rate: {low: 800, likely: 1500, high: 3000}, category: design_permits, timing: upfront, fee: true, regional: true, droppable: true}
+  - {id: soils_report, name: "Soils (geotechnical) report", basis: fixed, phase: design, rate: {low: 1500, likely: 2500, high: 5000}, category: design_permits, timing: upfront, fee: true, regional: true, droppable: true}
+  - {id: permit_fees, name: "Permit & plan-check fees", basis: percent, phase: permitting, rate: {low: 1, likely: 2, high: 4}, minimum: 150, category: design_permits, timing: upfront, fee: true, permit_fee: true}
+  - {id: impact_fees, name: "Impact, school & utility-connection fees", basis: fixed, phase: permitting, rate: {low: 0, likely: 4000, high: 20000}, category: design_permits, timing: upfront, fee: true, permit_fee: true}
+  - {id: site_prep, name: "Site prep & demo", basis: per_unit, phase: site_prep, rate: {low: 3, likely: 6, high: 12}, quantity: footprint_sqft, labor_share: "0.8", timing: progress}
+  - {id: trenching_minimum, name: "Utility trenching setup", basis: fixed, phase: site_prep, rate: {low: 500, likely: 900, high: 1800}, labor_share: "0.7", timing: progress}
+  - {id: trenching, name: "Utility trenching", basis: per_unit, phase: site_prep, rate: {low: 15, likely: 30, high: 60}, quantity: trench_lf, labor_share: "0.7", timing: progress}
+  - {id: foundation, name: "Foundation", basis: per_unit, phase: shell, rate: {low: 18, likely: 28, high: 45}, quantity: footprint_sqft, labor_share: "0.5", timing: progress}
+  - {id: framing, name: "Framing & shell", basis: per_unit, phase: shell, rate: {low: 14, likely: 22, high: 34}, quantity: wall_sqft, labor_share: "0.55", timing: progress}
+  - {id: roofing, name: "Roofing", basis: per_unit, phase: shell, rate: {low: 8, likely: 14, high: 24}, quantity: roof_sqft, labor_share: "0.5", timing: progress}
+  - {id: windows, name: "Windows", basis: per_unit, phase: shell, rate: {low: 500, likely: 900, high: 1800}, quantity: windows, labor_share: "0.3", timing: progress}
+  - {id: doors, name: "Exterior doors", basis: per_unit, phase: shell, rate: {low: 900, likely: 1700, high: 3500}, quantity: doors, labor_share: "0.3", timing: progress}
+  - {id: porch, name: "Covered porch", basis: per_unit, phase: shell, rate: {low: 35, likely: 60, high: 95}, quantity: porch_sqft, labor_share: "0.5", droppable: true, timing: progress}
+  - {id: electrical, name: "Electrical", basis: per_unit, phase: systems, rate: {low: 9, likely: 15, high: 24}, quantity: footprint_sqft, labor_share: "0.65", timing: progress}
+  - {id: plumbing, name: "Plumbing", basis: fixed, phase: systems, rate: {low: 4000, likely: 8000, high: 15000}, labor_share: "0.65", include_when: [bathroom, kitchenette], timing: progress}
+  - {id: kitchen_circuit, name: "Dedicated kitchenette circuit", basis: fixed, phase: systems, rate: {low: 300, likely: 600, high: 1200}, labor_share: "0.7", include_when: [kitchenette], timing: progress}
+  - {id: hvac, name: "HVAC", basis: per_unit, phase: systems, rate: {low: 12, likely: 22, high: 38}, quantity: footprint_sqft, labor_share: "0.45", include_when: [hvac], droppable: true, timing: progress}
+  - {id: interior, name: "Interior finishes", basis: per_unit, phase: finishes, rate: {low: 30, likely: 55, high: 95}, quantity: footprint_sqft, labor_share: "0.55", timing: progress}
+  - {id: bathroom_allowance, name: "Bathroom finish allowance", basis: fixed, phase: finishes, rate: {low: 4000, likely: 9000, high: 18000}, labor_share: "0.45", include_when: [bathroom], timing: progress}
+  - {id: kitchenette_allowance, name: "Kitchenette allowance", basis: fixed, phase: finishes, rate: {low: 3000, likely: 6500, high: 14000}, labor_share: "0.35", include_when: [kitchenette], timing: progress}

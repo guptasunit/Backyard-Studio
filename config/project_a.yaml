@@ -1,0 +1,23 @@
+# PLACEHOLDER VALUES: invented for development, not real prices or durations.
+name: "Outdoor hardscape & landscaping"
+contingency_percent: 10
+phases:
+  - {id: design, name: "Design & drafting", duration: {base: {low: 1, likely: 1, high: 2}, per_100_sqft: {low: 0, likely: 0, high: 0}}}
+  - {id: permitting, name: "Permitting", needs_permit: true}
+  - {id: site_prep, name: "Site prep & demo", duration: {base: {low: 1, likely: 1, high: 1}, per_100_sqft: {low: 0, likely: 0.1, high: 0.2}}}
+  - {id: build, name: "Base, paving & structures", duration: {base: {low: 1, likely: 1, high: 2}, per_100_sqft: {low: 0.3, likely: 0.5, high: 0.8}}}
+  - {id: finishes, name: "Finishes & landscaping", duration: {base: {low: 1, likely: 1, high: 2}, per_100_sqft: {low: 0.1, likely: 0.2, high: 0.4}}}
+  - {id: closeout, name: "Final inspection & closeout", duration: {base: {low: 1, likely: 1, high: 1}, per_100_sqft: {low: 0, likely: 0, high: 0}}, needs_permit: true}
+items:
+  - {id: design, name: "Architect / designer", basis: percent, phase: design, rate: {low: 4, likely: 7, high: 12}, minimum: 500, category: design_permits, timing: progress, droppable: true}
+  - {id: structural_engineer, name: "Structural engineer", basis: fixed, phase: design, rate: {low: 500, likely: 900, high: 1800}, category: design_permits, timing: upfront, fee: true, regional: true, droppable: true, include_when: [pergola, deck]}
+  - {id: permit_fees, name: "Permit & plan-check fees", basis: percent, phase: permitting, rate: {low: 1, likely: 2, high: 4}, minimum: 150, category: design_permits, timing: upfront, fee: true, permit_fee: true}
+  - {id: site_prep, name: "Site prep & demo", basis: per_unit, phase: site_prep, rate: {low: 1, likely: 2, high: 4}, quantity: footprint_sqft, labor_share: "0.9", timing: progress}
+  - {id: drainage, name: "Grading & drainage", basis: per_unit, phase: site_prep, rate: {low: 15, likely: 30, high: 55}, quantity: drainage_lf, labor_share: "0.6", timing: progress}
+  - {id: paving, name: "Base & paving", basis: per_unit, phase: build, rate: {low: 10, likely: 18, high: 30}, quantity: patio_sqft, labor_share: "0.55", droppable: true, timing: progress}
+  - {id: decking, name: "Decking", basis: per_unit, phase: build, rate: {low: 25, likely: 40, high: 65}, quantity: deck_sqft, labor_share: "0.5", droppable: true, timing: progress}
+  - {id: pergola, name: "Pergola", basis: per_unit, phase: build, rate: {low: 25, likely: 45, high: 75}, quantity: pergola_sqft, labor_share: "0.5", droppable: true, timing: progress}
+  - {id: irrigation, name: "Irrigation", basis: per_unit, phase: finishes, rate: {low: 1, likely: 2, high: 4}, quantity: irrigated_sqft, labor_share: "0.65", droppable: true, timing: progress}
+  - {id: turf, name: "Turf", basis: per_unit, phase: finishes, rate: {low: 6, likely: 10, high: 16}, quantity: turf_sqft, labor_share: "0.45", droppable: true, timing: progress}
+  - {id: planting, name: "Planting", basis: per_unit, phase: finishes, rate: {low: 5, likely: 12, high: 25}, quantity: planting_sqft, labor_share: "0.5", droppable: true, timing: progress}
+  - {id: lighting, name: "Lighting", basis: per_unit, phase: finishes, rate: {low: 150, likely: 275, high: 450}, quantity: light_fixtures, labor_share: "0.5", droppable: true, timing: progress}
