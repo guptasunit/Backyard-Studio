@@ -4,7 +4,7 @@
   "features": {
     "ghcr.io/devcontainers/features/github-cli:1": {}
   },
-  "onCreateCommand": "curl -fsSL https://dl.yarnpkg.com/debian/pubkey.gpg | gpg --dearmor | sudo tee /usr/share/keyrings/yarn-archive-keyring.gpg >/dev/null",
+  "onCreateCommand": "curl -fsSL https://dl.yarnpkg.com/debian/pubkey.gpg | gpg --dearmor | sudo tee /usr/share/keyrings/yarn-archive-keyring.gpg >/dev/null && sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0",
   "customizations": {
     "vscode": {
       "extensions": [
@@ -14,6 +14,6 @@
       ]
     }
   },
-  "forwardPorts": [8501],
-  "postCreateCommand": "pip install --upgrade pip uv && uv pip install --system google-genai pydantic pymupdf chromadb streamlit pillow pytest ruff && curl -fsSL https://claude.ai/install.sh | bash"
+  "forwardPorts": [8000],
+  "postCreateCommand": "pip install --upgrade pip uv && uv pip install --system google-genai pydantic pymupdf chromadb fastapi \"uvicorn[standard]\" jinja2 python-multipart pyyaml pillow pillow-heif weasyprint pytest ruff && curl -fsSL https://claude.ai/install.sh | bash"
 }
