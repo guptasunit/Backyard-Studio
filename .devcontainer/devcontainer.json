@@ -15,5 +15,8 @@
     }
   },
   "forwardPorts": [8000],
+  "remoteEnv": {
+    "PATH": "${containerEnv:HOME}/.local/bin:${containerEnv:PATH}"
+  },
   "postCreateCommand": "pip install --upgrade pip uv && uv pip install --system google-genai pydantic pymupdf chromadb fastapi \"uvicorn[standard]\" jinja2 python-multipart pyyaml pillow pillow-heif weasyprint pytest ruff && curl -fsSL https://claude.ai/install.sh | bash"
 }
